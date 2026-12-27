@@ -164,7 +164,7 @@ run `make bindings` and commit the regenerated `frontend/bindings`.
 ## Windows (experimental)
 
 The Windows port is at an early stage: the daemon and CLI build and run, but there are
-no Windows releases, installer or desktop app yet, so you build it from source.
+no Windows releases or installer yet, so you build it from source.
 
 | Feature | Windows status |
 | --- | --- |
@@ -173,7 +173,8 @@ no Windows releases, installer or desktop app yet, so you build it from source.
 | Discovery, pairing, clipboard sync, file transfer | builds, not yet tested with a phone |
 | Touchpad and keyboard | built, not yet tested with a phone |
 | Media controls, notifications | not yet |
-| Desktop app, start at login | not yet |
+| Desktop app | opens and talks to the daemon, not yet tested with a phone |
+| Start at login | not yet |
 | Terminal, browsing files in either direction | not yet |
 
 You need Windows 10 version 1803 or newer and [Go](https://go.dev/dl/) 1.27.1 or newer
@@ -192,6 +193,28 @@ Then, in a second PowerShell window in the same folder:
 .\build\quava.exe status
 .\build\quava.exe discover    # the phone must be on the same network
 ```
+
+The desktop app also needs Node.js 20+ (`winget install OpenJS.NodeJS.LTS`) and the
+WebView2 runtime, which Windows 11 includes. From the repo folder:
+
+```powershell
+cd linux\frontend
+npm ci
+npm run build
+cd ..
+$env:CGO_ENABLED = "0"
+go build -tags production -ldflags "-H windowsgui" -o build\quava-gui.exe .
+copy ..\daemon\build\quavad.exe build\
+.\build\quava-gui.exe
+```
+
+If no daemon is running, the app starts the `quavad.exe` next to it, in the background
+with its log in `%AppData%\quava\quavad.log`. It keeps running after you close the app;
+to stop it, run `taskkill /F /IM quavad.exe`.
+
+That gives a working app without an icon or version details. To include them, install the
+Wails CLI (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`) and run
+`make windows VERSION=0.1.8` in `linux/`, from Git Bash with `make` installed, or from Linux.
 
 If Windows Firewall asks about `quavad`, allow it on private networks. Settings are kept
 in `%AppData%\quava`, and received files are saved to `Downloads\Quava`.

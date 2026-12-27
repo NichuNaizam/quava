@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -326,10 +325,5 @@ func (d *DaemonService) OpenPath(path string) error {
 	if _, err := os.Stat(path); err != nil {
 		return fmt.Errorf("the file is gone: %w", unwrapOpError(err))
 	}
-	cmd := exec.Command("xdg-open", path)
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	go func() { _ = cmd.Wait() }() // reap it, so it doesn't linger as a zombie
-	return nil
+	return openFile(path)
 }

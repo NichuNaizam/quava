@@ -7,6 +7,7 @@ import {
     deviceAction,
     refreshDevices,
     request,
+    START_DAEMON,
     subscribeDevices,
     type Reply,
 } from "../store";
@@ -250,7 +251,7 @@ export function devicesPage(): Page {
                     emptyState(
                         "phone",
                         "Can't reach the Quava daemon",
-                        "Start it with: systemctl --user start quavad",
+                        `Start it with: ${START_DAEMON}`,
                     ),
                 ),
             ]);

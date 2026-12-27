@@ -1,7 +1,7 @@
 // Audio outputs: choose this computer's output device, its volume and mute.
 // Shown inside the Media page, behind its "Audio" button.
 
-import { request, type Reply } from "../store";
+import { isWindows, request, type Reply } from "../store";
 import { icon } from "../icons";
 import {
     emptyState,
@@ -15,6 +15,10 @@ import {
 } from "../ui";
 import { paintRange } from "./media";
 import type { Page } from "./page";
+
+const NO_OUTPUTS_HINT = isWindows
+    ? "Check that speakers or headphones are connected and turned on."
+    : "Check that PipeWire or PulseAudio is running.";
 
 /** Polls are ignored this long after the user drags a slider, so the row isn't rebuilt under them. */
 const HOLD_AFTER_DRAG_MS = 2500;
@@ -132,9 +136,7 @@ export function audioPage(onBack: () => void): Page {
                     ? reply.audio_devices.filter(Boolean)
                     : [];
                 if (!Array.isArray(reply.audio_devices))
-                    throw new Error(
-                        "Check that PipeWire or PulseAudio is running.",
-                    );
+                    throw new Error(NO_OUTPUTS_HINT);
                 renderIfChanged(outputs, JSON.stringify(devices), () => {
                     // Default output first, then the rest in the order the host reports.
                     const sorted = [
@@ -147,7 +149,7 @@ export function audioPage(onBack: () => void): Page {
                               emptyState(
                                   "speaker",
                                   "No audio outputs found",
-                                  "Check that PipeWire or PulseAudio is running.",
+                                  NO_OUTPUTS_HINT,
                               ),
                           ];
                 });

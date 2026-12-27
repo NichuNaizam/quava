@@ -6,6 +6,7 @@ package main
 import (
 	"embed"
 	"log"
+	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -31,7 +32,9 @@ func init() {
 }
 
 func main() {
-	registerDesktopEntry(icon, iconSVG)
+	if runtime.GOOS == "linux" {
+		registerDesktopEntry(icon, iconSVG)
+	}
 
 	var window *application.WebviewWindow
 
@@ -62,6 +65,11 @@ func main() {
 			},
 		},
 	})
+
+	// After New, which exits here if Quava is already open.
+	if err := startDaemon(defaultSocketPath()); err != nil {
+		log.Printf("could not start quavad: %v", err)
+	}
 
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: "Quava",

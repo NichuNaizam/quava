@@ -15,6 +15,7 @@ linux/build/
 linux/frontend/node_modules/
 linux/frontend/dist/
 linux/dist/
+linux/*.syso
 
 # The repo root ignores "quava-gui" (the binary); the generated bindings
 # directory shares that name and must be tracked.

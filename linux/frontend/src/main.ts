@@ -10,6 +10,7 @@ import type { Page } from "./pages/page";
 import { settingsPage } from "./pages/settings";
 import {
     refreshDevicesInteractive,
+    START_DAEMON,
     startDevicePolling,
     subscribeDevices,
 } from "./store";
@@ -106,6 +107,7 @@ close.addEventListener("click", () => void Window.Close());
 /* ---- Daemon banner ------------------------------------------------------------ */
 
 const banner = document.getElementById("banner")!;
+document.getElementById("start-daemon")!.textContent = START_DAEMON;
 subscribeDevices((reply) => {
     banner.hidden = reply !== null;
 });

@@ -5,6 +5,14 @@ import { busyBegin, busyEnd, errorText, toast } from "./ui";
 
 export type Reply = Record<string, any>;
 
+/** From the user agent: Wails' System.IsWindows() is false until the page has finished loading. */
+export const isWindows = navigator.userAgent.includes("Windows");
+
+/** The command that starts the daemon, shown while it can't be reached. */
+export const START_DAEMON = isWindows
+    ? "quavad.exe"
+    : "systemctl --user start quavad";
+
 export function request(
     command: string,
     fields: Record<string, unknown> = {},

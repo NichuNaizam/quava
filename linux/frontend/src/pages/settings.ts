@@ -467,7 +467,7 @@ function phoneSections(
         null,
         row(
             "Accept files from the phone",
-            "Saved to the Quava folder in your home directory. Otherwise the phone's files are declined.",
+            "Saved to the folder chosen under Folders below. Otherwise the phone's files are declined.",
             settingToggle(
                 "Accept files",
                 flag(settings, "auto_accept_ft", false),
