@@ -13,11 +13,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Audio controls the host's system audio outputs (PipeWire or PulseAudio).
+// Audio controls the host's system audio outputs.
 var Audio = &cobra.Command{
 	Use:   "audio <action>",
 	Short: "Control the host's system audio outputs.",
-	Long: `Control the host's system audio outputs (PipeWire via wpctl, PulseAudio via pactl).
+	Long: `Control the host's system audio outputs.
 When a device is omitted, the default output is used.
 
 Actions:

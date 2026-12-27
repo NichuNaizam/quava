@@ -169,8 +169,9 @@ no Windows releases, installer or desktop app yet, so you build it from source.
 | Feature | Windows status |
 | --- | --- |
 | Daemon and `quava` CLI | works |
+| System volume, mute and output device | works from the CLI, not yet tested with a phone |
 | Discovery, pairing, clipboard sync, file transfer | builds, not yet tested with a phone |
-| Remote input, system volume, media controls, notifications | not yet |
+| Remote input, media controls, notifications | not yet |
 | Desktop app, start at login | not yet |
 | Terminal, browsing files in either direction | not yet |
 

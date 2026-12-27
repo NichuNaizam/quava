@@ -32,15 +32,6 @@ func (unsupported) Subscribe() (<-chan lq.MediaEvent, func(), error) {
 	return nil, nil, common.ErrUnsupported
 }
 
-// Audio.
-func (unsupported) State() (lq.SystemAudioState, error) {
-	return lq.SystemAudioState{}, common.ErrUnsupported
-}
-func (unsupported) Devices() ([]lq.AudioOutputDevice, error) { return nil, common.ErrUnsupported }
-func (unsupported) SetVolume(string, float64) error          { return common.ErrUnsupported }
-func (unsupported) SetMuted(string, bool) error              { return common.ErrUnsupported }
-func (unsupported) SetDefault(string) error                  { return common.ErrUnsupported }
-
 // Mounter.
 func (unsupported) MountDir(string, string) (string, error) { return "", common.ErrUnsupported }
 func (unsupported) CheckParent(string) error                { return common.ErrUnsupported }

@@ -1,8 +1,8 @@
 //go:build windows
 
-// Package windows is quavad's Windows platform. It is a sample so far: the
-// control socket and clipboard sync work; every other feature reports
-// common.ErrUnsupported or is left out.
+// Package windows is quavad's Windows platform. It is incomplete so far: the
+// control socket, clipboard sync and system audio work; every other feature
+// reports common.ErrUnsupported or is left out.
 package windows
 
 import (
@@ -17,7 +17,7 @@ func New(_ *config.Store, hooks common.Hooks) common.Platform {
 		Listen:    listen,
 		Clipboard: shared.NewClipboard(hooks.ClipboardChanged),
 		Media:     unsupported{},
-		Audio:     unsupported{},
+		Audio:     audio{},
 		Mounter:   unsupported{},
 		HostFiles: unsupported{},
 	}
@@ -27,7 +27,7 @@ func New(_ *config.Store, hooks common.Hooks) common.Platform {
 var (
 	_ common.Clipboard = shared.Clipboard{}
 	_ common.Media     = unsupported{}
-	_ common.Audio     = unsupported{}
+	_ common.Audio     = audio{}
 	_ common.Mounter   = unsupported{}
 	_ common.HostFiles = unsupported{}
 )
