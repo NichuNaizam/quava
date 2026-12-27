@@ -99,11 +99,11 @@ func (d *Daemon) Run(platform Platform) error {
 	go d.transfers.runNotifications(d.ctx)
 
 	if err := platform.Media.Start(d.ctx); err != nil {
-		log.Printf("mpris: service unavailable: %v", err)
+		log.Printf("media: service unavailable: %v", err)
 	} else {
 		defer func() {
 			if err := platform.Media.Stop(); err != nil {
-				log.Printf("mpris: shutdown failed: %v", err)
+				log.Printf("media: shutdown failed: %v", err)
 			}
 		}()
 	}

@@ -22,7 +22,7 @@ func LocalDeviceName() string {
 	name, err := os.Hostname()
 
 	if err != nil || strings.TrimSpace(name) == "" {
-		return "Quava Linux"
+		return "Quava computer"
 	}
 
 	return name

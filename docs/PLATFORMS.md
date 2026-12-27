@@ -51,7 +51,8 @@ quavad/
 `GOOS=windows go build ./quavad ./cli` works. The Windows platform has:
 
 - the control socket: AF_UNIX in `%AppData%\quava`, which the CLI dials
-  unchanged (Windows 10 1803 or later)
+  unchanged (Windows 10 1803 or later). A lock on `quavad.lock` in the same
+  folder keeps a second daemon from taking the socket over
 - clipboard sync, through `shared.Clipboard`
 
 Everything else reports `common.ErrUnsupported` (`windows/unsupported.go`) or

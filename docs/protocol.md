@@ -244,7 +244,8 @@ unset is simply declined, with a reason that says so, rather than blocking
 for a human who has no UI to answer through.
 
 Destination resolution for pushed files is entirely the receiver's call: a
-configurable `FileTransferDir` (default `~/quava`; changed from the desktop
+configurable `FileTransferDir` (default `~/quava`, or `Downloads\Quava` on
+Windows; changed from the desktop
 app's Files page or `quava files dir`, and taking effect from the next
 file), with duplicate filenames resolved by appending " (1)", " (2)", and
 so on before the extension rather than overwriting. The daemon writes into

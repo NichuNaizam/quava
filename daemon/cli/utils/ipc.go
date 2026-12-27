@@ -61,7 +61,7 @@ func Call(req models.Request) (models.Response, error) {
 	if err := json.NewDecoder(connection).Decode(&res); err != nil {
 		var netErr net.Error
 		if errors.As(err, &netErr) && netErr.Timeout() {
-			return res, fmt.Errorf("quavad did not respond within %s (it may be stuck): see systemctl --user status quavad and journalctl --user -u quavad", replyTimeout)
+			return res, fmt.Errorf("quavad did not respond within %s (it may be stuck): %s", replyTimeout, stuckHint)
 		}
 		return res, fmt.Errorf("ipc: read reply: %w", err)
 	}

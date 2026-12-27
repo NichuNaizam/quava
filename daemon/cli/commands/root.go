@@ -10,8 +10,8 @@ import (
 // Root is the `quava` command.
 var Root = &cobra.Command{
 	Use:   "quava",
-	Short: "Quava is an Android - Linux bridge.",
-	Long:  `Quava is an everyday tool that allows an Android (client) to communicate with a Linux (host) system.`,
+	Short: "Quava connects an Android phone to this computer.",
+	Long:  `Quava is an everyday tool that lets an Android phone (client) communicate with this computer (host).`,
 
 	SilenceUsage:  true,
 	SilenceErrors: true,

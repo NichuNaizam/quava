@@ -44,7 +44,7 @@ This returns once the transfer has started; the phone shows its progress.`,
 			Short: "Show or change where received files are saved.",
 			Long: `With no argument, print the folder received files are saved to.
 With a path, save them there from now on (it is created if needed).
-"default" goes back to ~/quava.`,
+"default" goes back to ` + utils.DefaultTransferDir + `.`,
 			Args: cobra.MaximumNArgs(1),
 			RunE: func(_ *cobra.Command, args []string) error {
 				request := models.Request{Command: "file-transfer-dir"}
@@ -71,9 +71,7 @@ With a path, save them there from now on (it is created if needed).
 			Short: "Show or change where phones' shared folders are mounted.",
 			Long: `With no argument, print the folder phones are mounted in (one folder per phone).
 With a path, mount them there from now on; phones mounted now move there.
-"default" goes back to ~/Phones. The folder must be yours: for a system place
-like /mnt, first run: sudo mkdir -p /mnt/phones && sudo chown "$USER" /mnt/phones
-File managers list mounts in their sidebar only under your home folder.`,
+"default" goes back to ~/Phones. ` + utils.MountDirHelp,
 			Args: cobra.MaximumNArgs(1),
 			RunE: func(_ *cobra.Command, args []string) error {
 				request := models.Request{Command: "file-transfer-mount-dir"}
@@ -96,7 +94,7 @@ File managers list mounts in their sidebar only under your home folder.`,
 			},
 		},
 		peerCommand("auto-accept-on", "Accept files this device sends.",
-			"Save files the device pushes to the file-transfer folder (~/quava by default) without asking.",
+			"Save files the device pushes to the file-transfer folder ("+utils.DefaultTransferDir+" by default) without asking.",
 			peerAction{"ft-auto-accept-on", "Files from %s will be accepted"}),
 		peerCommand("auto-accept-off", "Decline files this device sends (the default).", "",
 			peerAction{"ft-auto-accept-off", "Files from %s will be declined"}),

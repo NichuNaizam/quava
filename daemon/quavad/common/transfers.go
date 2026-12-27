@@ -332,7 +332,7 @@ func (d *Daemon) transferDirectory(_ models.Request, enc *json.Encoder) {
 }
 
 // setTransferDirectory changes where received files are saved; an empty
-// path goes back to the default (~/quava). The directory is created if
+// path goes back to the default. The directory is created if
 // needed, and a transfer already arriving finishes where it started.
 func (d *Daemon) setTransferDirectory(req models.Request, enc *json.Encoder) {
 	d.mu.Lock()

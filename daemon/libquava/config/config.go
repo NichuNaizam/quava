@@ -484,7 +484,7 @@ func (s *Store) SetPhoneMountDir(dir string) error {
 }
 
 // FileTransferDir returns the directory pushed files are written to. An
-// unset value resolves to ~/quava.
+// unset value resolves to the default: ~/quava, or Downloads\Quava on Windows.
 func (s *Store) FileTransferDir() string {
 	if s == nil {
 		return ""
@@ -493,16 +493,11 @@ func (s *Store) FileTransferDir() string {
 	if dir := strings.TrimSpace(s.data.FileTransferDir); dir != "" {
 		return dir
 	}
-
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, "quava")
+	return defaultFileTransferDir()
 }
 
 // SetFileTransferDir changes the directory pushed files are written to. An
-// empty value resets it to the default (~/quava). Call Save to persist it.
+// empty value resets it to the default. Call Save to persist it.
 func (s *Store) SetFileTransferDir(dir string) error {
 	dir = strings.TrimSpace(dir)
 	if dir != "" && !filepath.IsAbs(dir) {

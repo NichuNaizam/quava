@@ -14,8 +14,8 @@ import (
 
 var Media = &cobra.Command{
 	Use:   "media <action>",
-	Short: "Discover and control host media players through MPRIS.",
-	Long:  "Control MPRIS-compatible media players on the host.\nWhen a player bus name is omitted, the active player is used.\n\nActions: list, active, set-active <bus>, auto, play-pause, play, pause, stop, next, previous,\n         seek <offset-ms>, seek-to <position-ms>, shuffle <on|off>, loop <none|track|playlist>, volume <0.0-1.0>",
+	Short: "Discover and control host media players.",
+	Long:  "Control media players on the host.\nWhen a player bus name is omitted, the active player is used.\n\nActions: list, active, set-active <bus>, auto, play-pause, play, pause, stop, next, previous,\n         seek <offset-ms>, seek-to <position-ms>, shuffle <on|off>, loop <none|track|playlist>, volume <0.0-1.0>",
 	Args:  cobra.MinimumNArgs(1),
 	RunE:  func(_ *cobra.Command, args []string) error { return runMedia(args) },
 }
