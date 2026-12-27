@@ -7,7 +7,7 @@ quavad/
   common/             the daemon: IPC, sessions, transfers, mounts, services
     platform.go       the Platform struct and one interface per OS feature
   linux/              the Linux Platform (systemd, D-Bus, MPRIS, audio, uinput, FUSE)
-  windows/            the Windows Platform: clipboard sync and system audio so far
+  windows/            the Windows Platform: clipboard sync, remote input and system audio so far
   shared/             Platform pieces that work on more than one OS (clipboard)
   models/             the IPC JSON shared with the CLI
 ```
@@ -54,6 +54,8 @@ quavad/
   unchanged (Windows 10 1803 or later). A lock on `quavad.lock` in the same
   folder keeps a second daemon from taking the socket over
 - clipboard sync, through `shared.Clipboard`
+- remote input, through `SendInput` (`windows/input.go`). Windows ignores it
+  while a program running as administrator has the focus
 - system audio, through Core Audio (`windows/audio.go`; `windows/coreaudio.go`
   has the COM calls). Setting the volume needs the amd64 build, which also runs
   on ARM PCs: Go can't pass floats to Windows calls on arm64
