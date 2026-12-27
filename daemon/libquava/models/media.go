@@ -15,6 +15,36 @@ type AudioOutputDevice struct {
 	IsDefault   bool    `json:"is_default"`
 }
 
+// MediaCommand completely describes a host-media operation. An empty BusName
+// targets the active player, which the host's media service chooses.
+type MediaCommand struct {
+	Command    string
+	BusName    string
+	OffsetMS   int64 // relative offset for media-seek
+	PositionMS int64 // absolute target for media-seek-to
+	Enabled    bool
+	LoopStatus string
+	Volume     float64
+}
+
+// MediaEventType identifies a change in the host's media players.
+type MediaEventType int
+
+const (
+	MediaEventStateChanged MediaEventType = iota
+	MediaEventActivePlayerChanged
+	MediaEventPlayersChanged
+	MediaEventPositionChanged
+)
+
+// MediaEvent is a snapshot of the affected player. State is nil when a player
+// was removed or when there is no active player.
+type MediaEvent struct {
+	Type     MediaEventType
+	PlayerID string
+	State    *MPRISMediaPlayer
+}
+
 // MPRISMediaPlayer represents a media player registered on the user's D-Bus session bus.
 type MPRISMediaPlayer struct {
 	BusName      string `json:"bus_name"`    // e.g. org.mpris.MediaPlayer2.spotify

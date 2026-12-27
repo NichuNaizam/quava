@@ -18,144 +18,48 @@ import (
 	"time"
 
 	qcrypto "libquava/crypto"
-	"libquava/media"
 	"libquava/models"
 	"libquava/protocol"
 
 	"golang.org/x/image/draw"
 )
 
-// MediaCommand completely describes a host-media operation. An empty BusName
-// targets the active player, whose selection is owned by this package.
-type MediaCommand struct {
-	Command    string
-	BusName    string
-	OffsetMS   int64 // relative offset for media-seek
-	PositionMS int64 // absolute target for media-seek-to
-	Enabled    bool
-	LoopStatus string
-	Volume     float64
+// Media is the host's media players, as a session shows and controls them.
+// The host supplies it (see SetHostMedia); nothing here calls the OS.
+type Media interface {
+	Players() ([]models.MPRISMediaPlayer, error)
+	Active() (models.MPRISMediaPlayer, error)
+	SetActive(busName string) (models.MPRISMediaPlayer, error)
+	// Auto drops a selection made with SetActive, so the active player follows
+	// playback again. Pinned reports whether there is such a selection.
+	Auto() error
+	Pinned() bool
+	Control(command models.MediaCommand) error
+	// Icon is a player's app icon as a small PNG, or nil. It is asked for once
+	// per player and connection (see sendNewPlayerIcons).
+	Icon(player models.MPRISMediaPlayer) []byte
+	// Subscribe reports changes until unsubscribe is called. It fails when the
+	// host has no media control; the phone then only gets the audio state.
+	Subscribe() (events <-chan models.MediaEvent, unsubscribe func(), err error)
 }
 
-var hostMedia struct {
-	sync.RWMutex
-	service *media.MPRISService
+// Audio is the host's audio outputs. An empty device name means the default.
+type Audio interface {
+	State() (models.SystemAudioState, error)
+	SetVolume(device string, volume float64) error
+	SetMuted(device string, muted bool) error
+	SetDefault(device string) error
 }
 
-// StartMedia starts the host MPRIS integration. Session-bus startup failure is
-// returned to the caller so it can remain non-fatal to other daemon services.
-func StartMedia(ctx context.Context) error {
-	hostMedia.Lock()
-	defer hostMedia.Unlock()
-
-	if hostMedia.service != nil {
-		return nil
-	}
-
-	service := media.NewMPRISService()
-
-	if err := service.Start(ctx); err != nil {
-		return err
-	}
-
-	hostMedia.service = service
-	return nil
-}
-
-// StopMedia releases the MPRIS connection and player cache.
-func StopMedia() error {
-	hostMedia.Lock()
-	service := hostMedia.service
-	hostMedia.service = nil
-	hostMedia.Unlock()
-	if service == nil {
-		return nil
-	}
-
-	return service.Stop()
-}
-
-func mediaService() (*media.MPRISService, error) {
-	hostMedia.RLock()
-	service := hostMedia.service
-	hostMedia.RUnlock()
-	if service == nil {
-		return nil, errors.New("mpris: service is unavailable")
-	}
-
-	return service, nil
-}
-
-// withIcon resolves and attaches the player's app icon, for IPC callers (the
-// GUI, the CLI) that render it locally. The phone protocol sends icons as
-// their own one-shot message instead (see sendNewPlayerIcons) and never goes
-// through this path.
-func withIcon(player models.MPRISMediaPlayer) models.MPRISMediaPlayer {
-	player.IconPNG = media.AppIconPNG(player.DesktopEntry, player.Identity)
-	return player
-}
-
-func ListMediaPlayers() ([]models.MPRISMediaPlayer, error) {
-	service, err := mediaService()
-	if err != nil {
-		return nil, err
-	}
-
-	players := service.ListPlayers()
-	for i := range players {
-		players[i] = withIcon(players[i])
-	}
-	return players, nil
-}
-
-func ActiveMediaPlayer() (models.MPRISMediaPlayer, error) {
-	service, err := mediaService()
-	if err != nil {
-		return models.MPRISMediaPlayer{}, err
-	}
-
-	player, err := service.ActivePlayer()
-	if err != nil {
-		return models.MPRISMediaPlayer{}, err
-	}
-	return withIcon(player), nil
-}
-
-func SetActiveMediaPlayer(busName string) (models.MPRISMediaPlayer, error) {
-	service, err := mediaService()
-	if err != nil {
-		return models.MPRISMediaPlayer{}, err
-	}
-
-	busName = strings.TrimSpace(busName)
-	if busName == "" {
-		return models.MPRISMediaPlayer{}, errors.New("media: bus name is required")
-	}
-
-	if err := service.SetActivePlayer(busName); err != nil {
-		return models.MPRISMediaPlayer{}, err
-	}
-
-	player, err := service.GetPlayer(busName)
-	if err != nil {
-		return models.MPRISMediaPlayer{}, err
-	}
-	return withIcon(player), nil
-}
-
-// UseAutomaticMediaPlayer clears a manual player selection so the active
-// player follows playback state again.
-func UseAutomaticMediaPlayer() error {
-	service, err := mediaService()
-	if err != nil {
-		return err
-	}
-	service.UseAutomaticPlayer()
-	return nil
+// SetHostMedia installs the host's media players and audio outputs. It must
+// be installed before the session is exposed. Without them the phone gets no
+// media state and its media commands are refused.
+func (s *Session) SetHostMedia(media Media, audio Audio) {
+	s.media, s.audio = media, audio
 }
 
 // startMultimediaSync sends the session's initial state and relays subsequent
-// MPRIS events until the connection-specific context is cancelled.
+// media events until the connection-specific context is cancelled.
 func (s *Session) startMultimediaSync(ctx context.Context) {
 	s.multimediaOnce.Do(func() {
 		s.startMultimediaSyncOnce(ctx)
@@ -167,7 +71,11 @@ func (s *Session) startMultimediaSyncOnce(ctx context.Context) {
 		return
 	}
 
-	service, err := mediaService()
+	if s.media == nil || s.audio == nil {
+		return
+	}
+
+	events, unsubscribe, err := s.media.Subscribe()
 	if err != nil {
 		// Media support is optional; the initial state still included any system
 		// audio information that was available.
@@ -177,7 +85,6 @@ func (s *Session) startMultimediaSyncOnce(ctx context.Context) {
 		return
 	}
 
-	events, unsubscribe := service.Subscribe()
 	if err := ctx.Err(); err != nil {
 		unsubscribe()
 		return
@@ -215,11 +122,11 @@ func (s *Session) waitMultimediaSync() {
 	s.multimediaWG.Wait()
 }
 
-func (s *Session) sendMultimediaEvent(ctx context.Context, event media.MediaEvent) error {
-	if event.Type == media.MediaEventPositionChanged {
+func (s *Session) sendMultimediaEvent(ctx context.Context, event models.MediaEvent) error {
+	if event.Type == models.MediaEventPositionChanged {
 		// Compare against the live active player: the event's snapshot may
 		// predate an active-player change and carry a stale IsActive flag.
-		active, err := ActiveMediaPlayer()
+		active, err := s.media.Active()
 		if event.State == nil || err != nil || active.BusName != event.PlayerID {
 			// No active player (or a different one) means there is no position to send.
 			return nil //nolint:nilerr
@@ -229,79 +136,8 @@ func (s *Session) sendMultimediaEvent(ctx context.Context, event media.MediaEven
 	return s.sendMultimediaState(ctx)
 }
 
-// ControlMedia validates, resolves the target player, and executes a host
-// MPRIS action. Daemon callers only pass the command through.
-func ControlMedia(command MediaCommand) error {
-	service, err := mediaService()
-	if err != nil {
-		return err
-	}
-
-	busName := strings.TrimSpace(command.BusName)
-	if busName == "" {
-		player, err := service.ActivePlayer()
-		if err != nil {
-			return err
-		}
-		busName = player.BusName
-	}
-
-	var actionErr error
-	switch command.Command {
-	case "media-play-pause":
-		actionErr = service.PlayPause(busName)
-
-	case "media-next":
-		actionErr = service.Next(busName)
-
-	case "media-previous":
-		actionErr = service.Previous(busName)
-
-	case "media-play":
-		actionErr = service.Play(busName)
-
-	case "media-pause":
-		actionErr = service.Pause(busName)
-
-	case "media-stop":
-		actionErr = service.StopPlayback(busName)
-
-	case "media-seek":
-		actionErr = service.Seek(busName, time.Duration(command.OffsetMS)*time.Millisecond)
-
-	case "media-seek-to":
-		actionErr = service.SeekTo(busName, time.Duration(command.PositionMS)*time.Millisecond)
-
-	case "media-shuffle":
-		actionErr = service.SetShuffle(busName, command.Enabled)
-
-	case "media-loop":
-		if command.LoopStatus != "None" && command.LoopStatus != "Track" && command.LoopStatus != "Playlist" {
-			return fmt.Errorf("media: invalid loop status %q (use None, Track, or Playlist)", command.LoopStatus)
-		}
-
-		actionErr = service.SetLoopStatus(busName, command.LoopStatus)
-
-	case "media-volume":
-		if command.Volume < 0 || command.Volume > 1 {
-			return errors.New("media: volume must be between 0.0 and 1.0")
-		}
-
-		actionErr = service.SetPlayerVolume(busName, command.Volume)
-
-	default:
-		return fmt.Errorf("media: unsupported command %q", command.Command)
-	}
-
-	if actionErr != nil {
-		return actionErr
-	}
-
-	return nil
-}
-
 // handleMultimediaCommand accepts the compact Android control payload and
-// delegates every policy and MPRIS decision to ControlMedia.
+// delegates every policy decision to the host's Media and Audio.
 func (s *Session) handleMultimediaCommand(ctx context.Context, msg protocol.Message) error {
 	command, err := protocol.PayloadString(msg.Payload, 1)
 	if err != nil {
@@ -310,17 +146,16 @@ func (s *Session) handleMultimediaCommand(ctx context.Context, msg protocol.Mess
 	}
 
 	log.Printf("session: received multimedia command=%q", command)
+	if s.media == nil || s.audio == nil {
+		return s.ackMultimedia(ctx, msg, errors.New("media: not available on this computer"))
+	}
 	if command == "select-player" {
 		busName, _ := msg.Payload[2].(string)
 		var selectErr error
 		if strings.TrimSpace(busName) == "" {
-			if service, err := mediaService(); err != nil {
-				selectErr = err
-			} else {
-				service.UseAutomaticPlayer()
-			}
+			selectErr = s.media.Auto()
 		} else {
-			_, selectErr = SetActiveMediaPlayer(busName)
+			_, selectErr = s.media.SetActive(busName)
 		}
 		if err := s.ackMultimedia(ctx, msg, selectErr); err != nil {
 			return err
@@ -348,7 +183,7 @@ func (s *Session) handleMultimediaCommand(ctx context.Context, msg protocol.Mess
 			if !ok {
 				commandErr = errors.New("audio: missing or invalid volume")
 			} else {
-				commandErr = media.SetOutputDeviceVolume(deviceName, value)
+				commandErr = s.audio.SetVolume(deviceName, value)
 			}
 
 		case "system-mute", "system-audio-mute":
@@ -356,16 +191,16 @@ func (s *Session) handleMultimediaCommand(ctx context.Context, msg protocol.Mess
 			if !ok {
 				commandErr = errors.New("audio: missing or invalid mute value")
 			} else {
-				commandErr = media.SetOutputDeviceMuted(deviceName, value)
+				commandErr = s.audio.SetMuted(deviceName, value)
 			}
 
 		case "system-audio-default":
-			commandErr = media.SetDefaultOutputDevice(deviceName)
+			commandErr = s.audio.SetDefault(deviceName)
 		}
 
 		return s.ackMultimedia(ctx, msg, commandErr)
 	}
-	request := MediaCommand{Command: "media-" + command}
+	request := models.MediaCommand{Command: "media-" + command}
 	if value, ok := msg.Payload[2].(string); ok {
 		request.BusName = value
 	}
@@ -388,7 +223,7 @@ func (s *Session) handleMultimediaCommand(ctx context.Context, msg protocol.Mess
 		request.Volume = value
 	}
 
-	commandErr := ControlMedia(request)
+	commandErr := s.media.Control(request)
 	if commandErr != nil {
 		return s.ackMultimedia(ctx, msg, commandErr)
 	}
@@ -413,11 +248,11 @@ func (s *Session) sendMultimediaState(ctx context.Context) error {
 // sendNewPlayerIcons sends each player's icon once per connection, as its
 // own small message. Failures only cost the icon, never the state.
 func (s *Session) sendNewPlayerIcons(ctx context.Context) {
-	service, err := mediaService()
+	players, err := s.media.Players()
 	if err != nil {
 		return
 	}
-	for _, player := range service.ListPlayers() {
+	for _, player := range players {
 		s.iconsMutex.Lock()
 		if s.iconsSent == nil {
 			s.iconsSent = make(map[string]struct{})
@@ -429,7 +264,7 @@ func (s *Session) sendNewPlayerIcons(ctx context.Context) {
 			continue
 		}
 
-		icon := media.AppIconPNG(player.DesktopEntry, player.Identity)
+		icon := s.media.Icon(player)
 		if len(icon) == 0 {
 			continue
 		}
@@ -458,7 +293,7 @@ func (s *Session) sendMultimediaStateFrame(ctx context.Context) error {
 	}
 
 	// Media player state (optional)
-	if player, err := ActiveMediaPlayer(); err == nil {
+	if player, err := s.media.Active(); err == nil {
 		payload[2] = player.BusName
 		payload[3] = player.Identity
 		payload[4] = player.PlaybackStatus
@@ -484,8 +319,7 @@ func (s *Session) sendMultimediaStateFrame(ctx context.Context) error {
 
 	// Available players, so the client can offer a selector. Sent even with
 	// no active player (empty list).
-	if service, err := mediaService(); err == nil {
-		players := service.ListPlayers()
+	if players, err := s.media.Players(); err == nil {
 		list := make([]any, 0, len(players))
 		for _, p := range players {
 			list = append(list, map[uint64]any{
@@ -496,11 +330,11 @@ func (s *Session) sendMultimediaStateFrame(ctx context.Context) error {
 			})
 		}
 		payload[40] = list
-		payload[41] = service.PinnedPlayer() != ""
+		payload[41] = s.media.Pinned()
 	}
 
 	// System audio state (independent of media player)
-	if audio, err := media.SystemAudioState(); err == nil {
+	if audio, err := s.audio.State(); err == nil {
 		payload[30] = audio.Volume
 		payload[31] = audio.Muted
 		payload[32] = audio.OutputDevice

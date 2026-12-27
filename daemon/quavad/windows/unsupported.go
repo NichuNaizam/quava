@@ -7,7 +7,6 @@ import (
 
 	quavaft "libquava/file-transfer"
 	lq "libquava/models"
-	"libquava/session"
 	"quavad/common"
 )
 
@@ -25,8 +24,13 @@ func (unsupported) Active() (lq.MPRISMediaPlayer, error) {
 func (unsupported) SetActive(string) (lq.MPRISMediaPlayer, error) {
 	return lq.MPRISMediaPlayer{}, common.ErrUnsupported
 }
-func (unsupported) Control(session.MediaCommand) error { return common.ErrUnsupported }
-func (unsupported) Auto() error                        { return common.ErrUnsupported }
+func (unsupported) Control(lq.MediaCommand) error   { return common.ErrUnsupported }
+func (unsupported) Auto() error                     { return common.ErrUnsupported }
+func (unsupported) Pinned() bool                    { return false }
+func (unsupported) Icon(lq.MPRISMediaPlayer) []byte { return nil }
+func (unsupported) Subscribe() (<-chan lq.MediaEvent, func(), error) {
+	return nil, nil, common.ErrUnsupported
+}
 
 // Audio.
 func (unsupported) State() (lq.SystemAudioState, error) {

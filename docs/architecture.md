@@ -23,7 +23,7 @@ high-level:
 | `discovery` | mDNS client + long-lived watcher. Pure network-presence layer, independent of pairing/crypto. |
 | `pairing` | The pairing handshake (`Initiate`/responder). Sits on `protocol` + `crypto`, and calls into `config` to persist trust on success. |
 | `session` | The `Session` type: dispatches feature messages (device status, clipboard, media, notifications, inputs, ping/ring, SSH) over an authenticated `protocol.Conn`. |
-| `clipboard`, `media`, `notifications`, `inputs`, `ssh` | Feature implementations `session` wires in: clipboard watching, MPRIS/PipeWire control, the D-Bus notification bridge, `uinput` emulation, the SSH server/tunnel. Each is fairly self-contained. |
+| `clipboard`, `media`, `notifications`, `inputs`, `ssh` | Feature implementations the daemon hands to `session` through its platform layer (`docs/PLATFORMS.md`): clipboard watching, MPRIS/PipeWire control, the D-Bus notification bridge, `uinput` emulation, the SSH server/tunnel. Each is fairly self-contained. |
 | `profiling` | Standalone optional pprof HTTP server; no dependency on the rest. |
 
 ## `daemon/quavad` (Go module `quavad`, the daemon binary)

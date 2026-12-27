@@ -8,7 +8,6 @@ import (
 
 	quavaft "libquava/file-transfer"
 	lq "libquava/models"
-	"libquava/session"
 )
 
 // ErrUnsupported is what a feature reports when this platform has none.
@@ -69,6 +68,8 @@ type Clipboard interface {
 type HostNotifications interface {
 	Start(ctx context.Context) error
 	Stop() error
+	// Dismiss closes the notification with this ID, as given to the hooks.
+	Dismiss(id uint32) error
 }
 
 // PhoneNotifications shows the phone's notifications on the desktop. Their
@@ -98,15 +99,24 @@ type Input interface {
 	Reset(ctx context.Context) error
 }
 
-// Media controls the desktop's media players.
+// Media controls the desktop's media players, for the CLI and for phones.
 type Media interface {
 	Start(ctx context.Context) error
 	Stop() error
 	Players() ([]lq.MPRISMediaPlayer, error)
 	Active() (lq.MPRISMediaPlayer, error)
 	SetActive(busName string) (lq.MPRISMediaPlayer, error)
-	Control(command session.MediaCommand) error
+	Control(command lq.MediaCommand) error
+	// Auto drops a selection made with SetActive, so the active player follows
+	// playback again. Pinned reports whether there is such a selection.
 	Auto() error
+	Pinned() bool
+	// Icon is a player's app icon as a small PNG, or nil. Players leaves
+	// IconPNG empty, because looking icons up can be slow.
+	Icon(player lq.MPRISMediaPlayer) []byte
+	// Subscribe reports changes until unsubscribe is called. Events may be
+	// dropped for a slow subscriber.
+	Subscribe() (events <-chan lq.MediaEvent, unsubscribe func(), err error)
 }
 
 // Audio controls the system's audio outputs. An empty device name means the

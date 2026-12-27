@@ -24,7 +24,7 @@ func New(store *config.Store, hooks common.Hooks) common.Platform {
 		Clipboard:         shared.NewClipboard(hooks.ClipboardChanged),
 		HostNotifications: hostNotifications{notifications.NewDBusNotificationWatcher(hooks.HostNotification, hooks.HostNotificationClosed)},
 		NewInput:          newInput,
-		Media:             mpris{},
+		Media:             &mpris{},
 		Audio:             audio{},
 		Mounter:           fuseMounter{},
 		HostFiles:         hostFiles{},
@@ -58,7 +58,7 @@ var (
 	_ common.PhoneNotifications = (*notifications.AndroidNotificationBridge)(nil)
 	_ common.TransferNotifier   = (*notifications.TransferNotifier)(nil)
 	_ common.SSH                = (*quavassh.Service)(nil)
-	_ common.Media              = mpris{}
+	_ common.Media              = (*mpris)(nil)
 	_ common.Audio              = audio{}
 	_ common.Mounter            = fuseMounter{}
 	_ common.Mount              = phoneMount{}

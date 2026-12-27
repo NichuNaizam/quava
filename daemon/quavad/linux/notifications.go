@@ -18,3 +18,5 @@ func (n hostNotifications) Start(ctx context.Context) error {
 }
 
 func (n hostNotifications) Stop() error { return n.watcher.StopNotificationService() }
+
+func (n hostNotifications) Dismiss(id uint32) error { return notifications.CloseNotification(id) }

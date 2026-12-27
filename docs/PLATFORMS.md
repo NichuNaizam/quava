@@ -59,5 +59,6 @@ Everything else reports `common.ErrUnsupported` (`windows/unsupported.go`) or
 is left out. To add a feature, implement it in `windows/` and replace
 `unsupported{}` for it in `windows.New`.
 
-libquava still reaches D-Bus from `session` (MPRIS, closing notifications).
-That builds on Windows but fails at runtime, and only gets logged.
+libquava's `session` makes no OS calls either: `common` hands it the platform's
+`Media` and `Audio` (`SetHostMedia`) and `HostNotifications.Dismiss`, so an
+implementation added here works for the CLI and for phones alike.

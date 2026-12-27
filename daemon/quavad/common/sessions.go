@@ -238,6 +238,10 @@ func (d *Daemon) registerHandlers(active *session.Session, peer lq.PairResult) {
 		}
 		return phone.Show(ctx, notification)
 	})
+	if host := d.platform.HostNotifications; host != nil {
+		active.SetCloseNotificationHandler(host.Dismiss)
+	}
+	active.SetHostMedia(d.platform.Media, d.platform.Audio)
 	active.SetCallMuteHandler(func(_ context.Context, inCall bool) error {
 		return d.applyCallMute(inCall)
 	})

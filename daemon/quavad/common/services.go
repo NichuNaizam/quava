@@ -190,6 +190,9 @@ func (d *Daemon) mediaList(_ models.Request, enc *json.Encoder) {
 		_ = enc.Encode(models.Response{Error: err.Error()})
 		return
 	}
+	for i := range players {
+		players[i].IconPNG = d.platform.Media.Icon(players[i])
+	}
 	_ = enc.Encode(models.Response{Players: players})
 }
 
@@ -199,6 +202,7 @@ func (d *Daemon) mediaActive(_ models.Request, enc *json.Encoder) {
 		_ = enc.Encode(models.Response{Error: err.Error()})
 		return
 	}
+	player.IconPNG = d.platform.Media.Icon(player)
 	_ = enc.Encode(models.Response{Player: &player})
 }
 
@@ -208,11 +212,12 @@ func (d *Daemon) mediaSetActive(req models.Request, enc *json.Encoder) {
 		_ = enc.Encode(models.Response{Error: err.Error()})
 		return
 	}
+	player.IconPNG = d.platform.Media.Icon(player)
 	_ = enc.Encode(models.Response{Player: &player})
 }
 
 func (d *Daemon) mediaControl(req models.Request, enc *json.Encoder) {
-	err := d.platform.Media.Control(session.MediaCommand{Command: req.Command, BusName: req.BusName, OffsetMS: req.OffsetMS, PositionMS: req.PositionMS, Enabled: req.Enabled, LoopStatus: req.LoopStatus, Volume: req.Volume})
+	err := d.platform.Media.Control(lq.MediaCommand{Command: req.Command, BusName: req.BusName, OffsetMS: req.OffsetMS, PositionMS: req.PositionMS, Enabled: req.Enabled, LoopStatus: req.LoopStatus, Volume: req.Volume})
 	if err != nil {
 		_ = enc.Encode(models.Response{Error: err.Error()})
 		return

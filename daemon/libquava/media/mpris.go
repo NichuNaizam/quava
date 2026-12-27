@@ -26,24 +26,6 @@ const (
 	positionUpdateInterval = time.Second
 )
 
-// MediaEventType identifies a change in the MPRIS player cache.
-type MediaEventType int
-
-const (
-	MediaEventStateChanged MediaEventType = iota
-	MediaEventActivePlayerChanged
-	MediaEventPlayersChanged
-	MediaEventPositionChanged
-)
-
-// MediaEvent is a snapshot of the affected player. State is nil when a player
-// was removed or when there is no active player.
-type MediaEvent struct {
-	Type     MediaEventType
-	PlayerID string
-	State    *models.MPRISMediaPlayer
-}
-
 // MPRISService discovers session-bus media players and controls playback.
 // We love dbus :)
 type MPRISService struct {
@@ -52,7 +34,7 @@ type MPRISService struct {
 	players            map[string]models.MPRISMediaPlayer
 	activePlayer       string
 	pinnedPlayer       string // user-selected player; empty means automatic selection
-	subscribers        map[uint64]chan MediaEvent
+	subscribers        map[uint64]chan models.MediaEvent
 	nextSubscriber     uint64
 	ctx                context.Context
 	cancel             context.CancelFunc
@@ -68,7 +50,7 @@ type MPRISService struct {
 func NewMPRISService() *MPRISService {
 	return &MPRISService{
 		players:     make(map[string]models.MPRISMediaPlayer),
-		subscribers: make(map[uint64]chan MediaEvent),
+		subscribers: make(map[uint64]chan models.MediaEvent),
 		signals:     make(chan *dbus.Signal, 128),
 	}
 }
@@ -76,17 +58,17 @@ func NewMPRISService() *MPRISService {
 // Subscribe registers an independent, non-blocking MPRIS event consumer. The
 // returned unsubscribe function is safe to call more than once. Events may be
 // dropped for a slow subscriber rather than delaying D-Bus signal processing.
-func (s *MPRISService) Subscribe() (<-chan MediaEvent, func()) {
+func (s *MPRISService) Subscribe() (<-chan models.MediaEvent, func()) {
 	s.mu.Lock()
 	if s.stopped {
-		ch := make(chan MediaEvent)
+		ch := make(chan models.MediaEvent)
 		close(ch)
 		s.mu.Unlock()
 		return ch, func() {}
 	}
 	id := s.nextSubscriber
 	s.nextSubscriber++
-	ch := make(chan MediaEvent, 16)
+	ch := make(chan models.MediaEvent, 16)
 	s.subscribers[id] = ch
 	s.mu.Unlock()
 
@@ -103,7 +85,7 @@ func (s *MPRISService) Subscribe() (<-chan MediaEvent, func()) {
 	}
 }
 
-func (s *MPRISService) notify(events ...MediaEvent) {
+func (s *MPRISService) notify(events ...models.MediaEvent) {
 	if len(events) == 0 {
 		return
 	}
@@ -330,7 +312,7 @@ func (s *MPRISService) UseAutomaticPlayer() {
 	name := s.activePlayer
 	s.mu.Unlock()
 	if changed {
-		event := MediaEvent{Type: MediaEventActivePlayerChanged, PlayerID: name}
+		event := models.MediaEvent{Type: models.MediaEventActivePlayerChanged, PlayerID: name}
 		if ok {
 			event.State = &active
 		}
@@ -355,7 +337,7 @@ func (s *MPRISService) SetActivePlayer(busName string) error {
 	player := s.players[busName]
 	s.mu.Unlock()
 	if previous != busName {
-		s.notify(MediaEvent{Type: MediaEventActivePlayerChanged, PlayerID: busName, State: &player})
+		s.notify(models.MediaEvent{Type: models.MediaEventActivePlayerChanged, PlayerID: busName, State: &player})
 	}
 	return nil
 }
@@ -395,7 +377,7 @@ func (s *MPRISService) monitor() {
 	}
 }
 
-func (s *MPRISService) handleSeeked(signal *dbus.Signal) []MediaEvent {
+func (s *MPRISService) handleSeeked(signal *dbus.Signal) []models.MediaEvent {
 	if len(signal.Body) == 0 {
 		return nil
 	}
@@ -411,7 +393,7 @@ func (s *MPRISService) handleSeeked(signal *dbus.Signal) []MediaEvent {
 		}
 		player.Position = position
 		s.players[busName] = player
-		return []MediaEvent{{Type: MediaEventPositionChanged, PlayerID: busName, State: &player}}
+		return []models.MediaEvent{{Type: models.MediaEventPositionChanged, PlayerID: busName, State: &player}}
 	}
 	return nil
 }
@@ -478,7 +460,7 @@ func isTrackedProperty(iface, property string) bool {
 	return false
 }
 
-func (s *MPRISService) handlePropertiesChanged(signal *dbus.Signal) []MediaEvent {
+func (s *MPRISService) handlePropertiesChanged(signal *dbus.Signal) []models.MediaEvent {
 	if len(signal.Body) < 3 {
 		return nil
 	}
@@ -542,20 +524,20 @@ func (s *MPRISService) handlePropertiesChanged(signal *dbus.Signal) []MediaEvent
 	active, hasActive := s.players[activeName]
 	s.mu.Unlock()
 
-	events := make([]MediaEvent, 0, 3)
+	events := make([]models.MediaEvent, 0, 3)
 	if positionChanged && before.Position != player.Position {
-		events = append(events, MediaEvent{Type: MediaEventPositionChanged, PlayerID: busName, State: &player})
+		events = append(events, models.MediaEvent{Type: models.MediaEventPositionChanged, PlayerID: busName, State: &player})
 	}
 	stateBefore, stateAfter := before, player
 	stateBefore.Position, stateAfter.Position = 0, 0
 	if !reflect.DeepEqual(stateBefore, stateAfter) {
-		events = append(events, MediaEvent{Type: MediaEventStateChanged, PlayerID: busName, State: &player})
+		events = append(events, models.MediaEvent{Type: models.MediaEventStateChanged, PlayerID: busName, State: &player})
 	}
 	if activeChanged {
 		if hasActive {
-			events = append(events, MediaEvent{Type: MediaEventActivePlayerChanged, PlayerID: activeName, State: &active})
+			events = append(events, models.MediaEvent{Type: models.MediaEventActivePlayerChanged, PlayerID: activeName, State: &active})
 		} else {
-			events = append(events, MediaEvent{Type: MediaEventActivePlayerChanged})
+			events = append(events, models.MediaEvent{Type: models.MediaEventActivePlayerChanged})
 		}
 	}
 	return events
@@ -764,7 +746,7 @@ func (s *MPRISService) refreshPosition(ctx context.Context, busName string, gene
 	player.Position = position
 	s.players[busName] = player
 	s.mu.Unlock()
-	s.notify(MediaEvent{Type: MediaEventPositionChanged, PlayerID: busName, State: &player})
+	s.notify(models.MediaEvent{Type: models.MediaEventPositionChanged, PlayerID: busName, State: &player})
 }
 
 func updateMPRISMetadata(
@@ -947,29 +929,29 @@ func (s *MPRISService) refreshPlayers() error {
 	s.syncPositionTickerLocked()
 	activeName := s.activePlayer
 	active, hasActive := s.players[activeName]
-	events := make([]MediaEvent, 0, len(previous)+len(found)+1)
+	events := make([]models.MediaEvent, 0, len(previous)+len(found)+1)
 	for name, oldPlayer := range previous {
 		newPlayer, exists := found[name]
 		if !exists {
-			events = append(events, MediaEvent{Type: MediaEventPlayersChanged, PlayerID: name})
+			events = append(events, models.MediaEvent{Type: models.MediaEventPlayersChanged, PlayerID: name})
 			continue
 		}
 		if !reflect.DeepEqual(oldPlayer, newPlayer) {
 			player := newPlayer
-			events = append(events, MediaEvent{Type: MediaEventPlayersChanged, PlayerID: name, State: &player})
+			events = append(events, models.MediaEvent{Type: models.MediaEventPlayersChanged, PlayerID: name, State: &player})
 		}
 	}
 	for name, player := range found {
 		if _, exists := previous[name]; !exists {
 			added := player
-			events = append(events, MediaEvent{Type: MediaEventPlayersChanged, PlayerID: name, State: &added})
+			events = append(events, models.MediaEvent{Type: models.MediaEventPlayersChanged, PlayerID: name, State: &added})
 		}
 	}
 	if activeChanged || previousActive != activeName {
 		if hasActive {
-			events = append(events, MediaEvent{Type: MediaEventActivePlayerChanged, PlayerID: activeName, State: &active})
+			events = append(events, models.MediaEvent{Type: models.MediaEventActivePlayerChanged, PlayerID: activeName, State: &active})
 		} else {
-			events = append(events, MediaEvent{Type: MediaEventActivePlayerChanged})
+			events = append(events, models.MediaEvent{Type: models.MediaEventActivePlayerChanged})
 		}
 	}
 	s.mu.Unlock()

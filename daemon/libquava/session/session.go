@@ -19,7 +19,6 @@ import (
 	"libquava/crypto"
 	filetransfer "libquava/file-transfer"
 	"libquava/models"
-	"libquava/notifications"
 	"libquava/protocol"
 )
 
@@ -40,6 +39,8 @@ type Session struct {
 	iconsSent           map[string]struct{} // player bus names whose icon this connection already received
 	readDone            chan error
 	closeNotification   func(uint32) error
+	media               Media
+	audio               Audio
 	androidNotification func(context.Context, models.AndroidNotificationContent) error
 	callMute            func(context.Context, bool) error
 	unpairHandler       func()
@@ -201,13 +202,12 @@ func Connect(ctx context.Context, conn *protocol.Conn, identity models.IdentityF
 	log.Printf("SESSION_READY: write succeeded")
 
 	s := &Session{
-		conn:              conn,
-		peer:              peer,
-		localID:           localID,
-		localPublic:       identity.PublicKey,
-		txID:              txID,
-		pending:           make(map[string]chan protocol.Message),
-		closeNotification: notifications.CloseNotification,
+		conn:        conn,
+		peer:        peer,
+		localID:     localID,
+		localPublic: identity.PublicKey,
+		txID:        txID,
+		pending:     make(map[string]chan protocol.Message),
 	}
 	s.files = filetransfer.NewLane(laneConn{s})
 	return s, nil
@@ -550,6 +550,13 @@ func (s *Session) SetAndroidNotificationHandler(handler func(context.Context, mo
 	s.androidNotification = handler
 }
 
+// SetCloseNotificationHandler installs the callback that closes one of the
+// host's own notifications when the phone dismisses its copy. It must be
+// installed before the session is exposed.
+func (s *Session) SetCloseNotificationHandler(handler func(id uint32) error) {
+	s.closeNotification = handler
+}
+
 // SetUnpairHandler installs the callback run when the peer asks to be
 // unpaired. It must be installed before the session is exposed.
 func (s *Session) SetUnpairHandler(handler func()) {
@@ -609,14 +616,11 @@ func (s *Session) handleClearNotification(ctx context.Context, msg protocol.Mess
 		return fmt.Errorf("session: invalid clear notification payload: %w", err)
 	}
 
-	// Close the notification on Linux via D-Bus
-	closeNotification := s.closeNotification
-	if closeNotification == nil {
-		closeNotification = notifications.CloseNotification
-	}
-	if err := closeNotification(uint32(id)); err != nil {
-		log.Printf("session: close notification %d failed: %v", id, err)
-		// Don't fail here - we still need to send the ack
+	if s.closeNotification != nil {
+		if err := s.closeNotification(uint32(id)); err != nil {
+			log.Printf("session: close notification %d failed: %v", id, err)
+			// Don't fail here - we still need to send the ack
+		}
 	}
 
 	// Send acknowledgment back to Android
