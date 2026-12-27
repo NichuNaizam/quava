@@ -10,6 +10,8 @@
 Connect an Android phone to a Linux computer: notifications, clipboard, media
 controls, remote input (touchpad and keyboard), ping/ring, and system volume.
 
+A [Windows port](#windows-experimental) is in progress.
+
 <p align="center">
   <img src="docs/media/banner.png" alt="The Quava desktop app and phone app, both showing the computer's media player" width="800">
 </p>
@@ -159,6 +161,42 @@ For development, `make dev` (needs the Wails CLI:
 side on change and hot-reloads the frontend. After changing a Go service's methods,
 run `make bindings` and commit the regenerated `frontend/bindings`.
 
+## Windows (experimental)
+
+The Windows port is at an early stage: the daemon and CLI build and run, but there are
+no Windows releases, installer or desktop app yet, so you build it from source.
+
+| Feature | Windows status |
+| --- | --- |
+| Daemon and `quava` CLI | works |
+| Discovery, pairing, clipboard sync, file transfer | builds, not yet tested with a phone |
+| Remote input, system volume, media controls, notifications | not yet |
+| Desktop app, start at login | not yet |
+| Terminal, browsing files in either direction | not yet |
+
+You need Windows 10 version 1803 or newer and [Go](https://go.dev/dl/) 1.27.1 or newer
+(`winget install GoLang.Go`). In PowerShell:
+
+```powershell
+cd daemon
+go build -o build\quavad.exe .\quavad
+go build -o build\quava.exe .\cli
+.\build\quavad.exe    # leave this running
+```
+
+Then, in a second PowerShell window in the same folder:
+
+```powershell
+.\build\quava.exe status
+.\build\quava.exe discover    # the phone must be on the same network
+```
+
+If Windows Firewall asks about `quavad`, allow it on private networks. Settings are kept
+in `%AppData%\quava`, and received files are saved to `Downloads\Quava`.
+
+To help with the port, start with `docs/PLATFORMS.md`: it explains how the daemon is
+split per OS and how to add a feature.
+
 ## Install on Android
 
 | Needs | Version |
@@ -195,6 +233,7 @@ Error-message style: `docs/error-style.md`. Everyday usage (CLI, desktop app,
 Android app, pairing): `docs/usage.md`. Wire protocol, pairing/crypto scheme,
 trust model: `docs/protocol.md`. App states, flow, and session management:
 `docs/session.md`. Codebase layout across the four components:
-`docs/architecture.md`. Feature status: `docs/feature-list.md`. Reporting a
+`docs/architecture.md`. Per-OS daemon layout and the Windows port:
+`docs/PLATFORMS.md`. Feature status: `docs/feature-list.md`. Reporting a
 vulnerability: `SECURITY.md`.
 
